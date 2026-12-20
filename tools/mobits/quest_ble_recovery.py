@@ -25,7 +25,7 @@ FILES = (
     "BondRemoval.java", "GattConnectionSetup.java", "GattOperation.java",
     "MoBitsAndroid.kt", "MoBitsHapticProfile.java", "ScanSession.java",
 )
-QUEST_JAVA_SHA256 = "06219425b4358b23f13492c7e19bc2edb9cce1709fd2e23c57684497cbe92985"
+QUEST_JAVA_SHA256 = "2ab236ca58b2178392b298c77a17eda20460fe59716bd593a40ce3198b049363"
 
 
 def replace_once(text: str, old: str, new: str) -> str:

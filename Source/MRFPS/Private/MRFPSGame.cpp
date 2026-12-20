@@ -40,6 +40,7 @@
 #include "VRNotificationsComponent.h"
 #include "MRFPSHapticsComponent.h"
 #include "MoBitsQuestStandaloneComponent.h"
+#include "Misc/Guid.h"
 #include "MRFPSMenu.h"
 #include "MRFPSAdminPanel.h"
 #include "MRFPSVideoReceiver.h"
@@ -2050,17 +2051,30 @@ void AMRFPSPawn::Respawn()
 }
 void AMRFPSPawn::ClientFeedback_Implementation(uint8 Kind, float Damage)
 {
-    if (!IsLocallyControlled() || !Haptics) return;
+    if (!IsLocallyControlled()) return;
 #if PLATFORM_ANDROID
+    if (Kind > 2) return;
+    const bool bRight = Kind == 0;
+    const auto Wave = bRight ? EMoBitsHapticWave::EnergyBlast : EMoBitsHapticWave::Damage;
+    const FString RequestId = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+    UMoBitsQuestStandaloneComponent::RecordPlayTrace(RequestId, bRight, Wave, TEXT("game_event"),
+        bRight ? TEXT("shot") : Kind == 2 ? TEXT("lethal_hit") : TEXT("hit"));
+
     // Gameplay never performs calibration or arms EMS. Only a previously
     // confirmed, armed local Quest session can receive the accepted event.
     const auto* PC=Cast<AMRFPSPlayerController>(Controller);
-    if (QuestHaptics && (!PC || !PC->DeviceLogin || !PC->DeviceLogin->IsOpen()) &&
-        QuestHaptics->GetStatus().Phase==TEXT("armed")) {
-        if (Kind==0) QuestHaptics->PlayPreset(true,EMoBitsHapticWave::EnergyBlast);
-        else if (Kind==1 || Kind==2) QuestHaptics->PlayPreset(false,EMoBitsHapticWave::Damage);
+    const TCHAR* Block = nullptr;
+    if (!Haptics || !QuestHaptics) Block = TEXT("no_haptics_component");
+    else if (PC && PC->DeviceLogin && PC->DeviceLogin->IsOpen()) Block = TEXT("setup_open");
+    else if (QuestHaptics->GetStatus().Phase != TEXT("armed")) Block = TEXT("not_armed");
+    if (Block)
+    {
+        UMoBitsQuestStandaloneComponent::RecordPlayTrace(RequestId, bRight, Wave, TEXT("blocked"), Block);
+        return;
     }
+    QuestHaptics->PlayPresetTraced(bRight, Wave, RequestId);
 #else
+    if (!Haptics) return;
     if (Kind==0) Haptics->NotifyShotFired();
     else if (Kind==3) Haptics->NotifyRespawn();
     else Haptics->NotifyDamage(Damage,Kind==2);
