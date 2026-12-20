@@ -51,6 +51,16 @@ SDK の物理出力間隔・使用量の制限により、短い間隔の連射�
 
 有効化済みでゲームが前面にあり、両機器が接続中の間は、既に開いている窓を事前に更新します。更新は刺激要求を生成しません。応答と機器の準備完了を確認できないときは更新済みと扱わず、停止後の自動再開は行いません。この変更はAndroidライブラリのビルドまでで、実機動作とタイミングは未確認です。
 
+## 射撃・被弾のCSV
+
+Questでゲームが受け取った射撃・被弾ごとにIDを振り、アプリの外部ファイル領域へ `mrfps-haptics-<UUID>.csv` を1起動につき1本保存します。外部ファイル領域を取得できない場合はアプリの内部ファイル領域に保存します。CSVの時刻はQuest内の単調時計のミリ秒値です。
+
+- 分母は `game_event` のID数です。設定画面を開いている、未準備などで見送られたイベントも `blocked` として残ります。
+- `prepare_wait` は機器の準備待ち、`expired` はSDKの期限切れ、`dispatch_rejected` はSDKへの投入失敗です。`fire_accepted` はBLE書き込み要求が成功して戻った時点です。機器側のシーケンス番号も記録します。
+- `device_started` と `device_refused` は、対応する端末イベントをSDKの状態ポーリングで見つけた時点です。`response_unknown` と途中で終わったIDは区別して数えます。CSVから読める遅延はゲームでの受信から端末イベントの観測までで、実電流の開始時刻はオシロなどで計測します。`trace_rows_dropped` のあるファイルは件数の集計に使う前に欠落を確認してください。
+
+既定パッケージの例では `adb shell ls /sdcard/Android/data/org.mrfps.arena/files/` でファイル名を確認し、同じディレクトリから対象のCSVを `adb pull` で取得します。別のパッケージ名でビルドした場合はパスを置き換えます。内部ファイル領域に保存された開発ビルドでは `adb shell run-as org.mrfps.arena ls files` で探せます。
+
 ## 開発用 SDK の取得
 
 SDK は非公開リポジトリから `.local/mobits-sdk` に取得し、ゲーム内に組み込みます。Windows の `Scripts/Build-MRFPS.ps1` と Mac の `Scripts/mac/build.sh` は、初回ビルド時に `tools/mobits/ensure_sdk.py` を実行します。Quest ビルドでは識別振動用のヘッダーを取得し、接続復旧の Android ブリッジを固定コミットのソースからローカルで構築します。Gradle 8.14.3 が必要で、コマンドの場所を `MRFPS_MOBITS_GRADLE` に指定できます。両方のリポジトリを読み取れる Git 認証が必要です。元の Android ライブラリの SHA-256 を検証し、ネイティブライブラリを変更せず、非公開の SDK 本体をこのリポジトリへ複製しません。
